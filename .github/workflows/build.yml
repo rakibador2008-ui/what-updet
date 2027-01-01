@@ -1,0 +1,28 @@
+name: Build APK
+on:
+  push:
+    paths: ['what-app.zip']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17' }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: '8.7' }
+      - name: Build and release
+        env:
+          KEY: ${{ secrets.KEY }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          export VERSION_CODE=$((1000 + GITHUB_RUN_NUMBER))
+          unzip -q what-app.zip -d src
+          cd "$(dirname "$(find src -name settings.gradle | head -1)")"
+          echo "$KEY" | base64 -d > app/what.p12
+          gradle assembleDebug
+          cp app/build/outputs/apk/debug/app-debug.apk what.apk
+          gh release create "v$VERSION_CODE" what.apk --repo "$GITHUB_REPOSITORY" --title "v$VERSION_CODE" --notes "Update"
